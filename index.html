@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Fun Meme Generator — Time Pass</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --accent:#ffcc00;
+    --muted:#a8b3c3;
+  }
+  *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:20px;
+    padding:28px;
+    background:linear-gradient(180deg,#071029 0%, #0b1220 60%);
+    color:#e6eef8;
+  }
+  .app {
+    width:980px;
+    max-width:100%;
+    display:grid;
+    grid-template-columns:420px 1fr;
+    gap:18px;
+  }
+  .panel {
+    background:var(--card);
+    border-radius:14px;
+    padding:16px;
+    box-shadow: 0 8px 30px rgba(2,6,23,0.6);
+  }
+
+  h1{font-size:18px;margin:0 0 12px 0;}
+  p.small{color:var(--muted);margin:6px 0 12px 0;font-size:13px;}
+
+  /* Left controls */
+  .controls { display:flex; flex-direction:column; gap:12px; }
+  label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px;}
+  input[type="text"], select, .btn, input[type="color"], input[type="file"]{
+    width:100%;
+    padding:10px 12px;
+    border-radius:10px;
+    border:1px solid rgba(255,255,255,0.06);
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    color:#e8f0ff;
+    outline:none;
+    font-size:14px;
+  }
+  .row {display:flex; gap:10px;}
+  .row .half {flex:1;}
+  .small-btn {
+    padding:8px 10px; font-size:13px; cursor:pointer;
+    border-radius:10px; border:none; background:#12233a; color:#bcd3ff;
+  }
+
+  .templates {
+    display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;
+    max-height:120px; overflow:auto; padding-right:6px;
+  }
+  .template-thumb{
+    width:66px; height:66px; border-radius:8px; overflow:hidden;
+    flex:0 0 auto; cursor:pointer; border:3px solid transparent;
+  }
+  .template-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+  .template-thumb.selected{border-color:var(--accent); box-shadow:0 6px 18px rgba(255,204,0,0.08);}
+
+  .btn {
+    display:inline-block;
+    padding:10px 14px;
+    background:linear-gradient(90deg,#ffca28,#ffb100);
+    color:#071223;
+    border-radius:10px;
+    font-weight:600;
+    cursor:pointer;
+    border:none;
+    box-shadow:0 6px 18px rgba(255,177,20,0.12);
+  }
+  .btn.ghost{
+    background:transparent;color:#cfe6ff;border:1px solid rgba(255,255,255,0.04);
+    box-shadow:none;
+  }
+
+  /* Right preview */
+  .preview-wrap { display:flex; flex-direction:column; gap:12px; align-items:center; }
+  #memeCanvas { background: #0b1220; border-radius:10px; width:100%; max-width:520px; box-shadow: 0 14px 40px rgba(2,6,23,0.6); }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+
+  footer.credit { text-align:center; margin-top:8px; color:var(--muted); font-size:12px; }
+  @media (max-width:900px){
+    .app{ grid-template-columns:1fr; }
+    .preview-wrap { order:-1; }
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="panel">
+      <h1>AI Meme Generator — Demo</h1>
+      <p class="small">Type top/bottom text, pick a template (or upload your own), then click <strong>Generate</strong>. Use <em>Random</em> to get instant silly captions.</p>
+
+      <div class="controls">
+        <div>
+          <label for="upload">Upload image (or pick a template below)</label>
+          <input id="upload" type="file" accept="image/*">
+        </div>
+
+        <div>
+          <label for="templateSelect">Or choose a template</label>
+          <div class="templates" id="templatesContainer"></div>
+        </div>
+
+        <div>
+          <label for="topText">Top text</label>
+          <input id="topText" type="text" placeholder="Type top caption...">
+        </div>
+
+        <div>
+          <label for="bottomText">Bottom text</label>
+          <input id="bottomText" type="text" placeholder="Type bottom caption...">
+        </div>
+
+        <div class="row">
+          <div class="half">
+            <label for="fontSize">Font size</label>
+            <select id="fontSize">
+              <option value="36">Small</option>
+              <option value="48" selected>Normal</option>
+              <option value="64">Large</option>
+              <option value="80">Extra Large</option>
+            </select>
+          </div>
+          <div class="half">
+            <label for="textColor">Text color</label>
+            <input id="textColor" type="color" value="#ffffff">
+          </div>
+        </div>
+
+        <div class="row">
+          <button id="randomCaption" class="small-btn">🎲 Random Caption</button>
+          <button id="randomTemplate" class="small-btn">🎴 Random Template</button>
+          <button id="generate" class="btn">Generate Meme</button>
+        </div>
+
+        <p style="color:var(--muted); font-size:13px; margin-top:6px;">
+          Tip: Long text will wrap automatically. Click a template thumbnail to select it.
+        </p>
+      </div>
+    </div>
+
+    <div class="panel preview-wrap">
+      <h1 style="font-size:16px;margin-bottom:0;">Preview</h1>
+      <canvas id="memeCanvas" width="600" height="600" aria-label="Meme preview"></canvas>
+
+      <div class="actions">
+        <button id="download" class="btn ghost">⬇️ Download PNG</button>
+        <button id="copyLink" class="btn ghost">🔗 Copy Image Link (Data URL)</button>
+        <button id="share" class="btn ghost">📤 Share (Web Share if available)</button>
+      </div>
+
+      <footer class="credit">Made for time-pass — tweak and enjoy! 😄</footer>
+    </div>
+  </div>
+
+<script>
+/*
+  Simple meme generator:
+  - Templates use picsum.photos seeds (public placeholder images).
+  - Draws image onto canvas, overlays top/bottom text with stroke for readability.
+  - Supports upload, random captions, random templates, download.
+*/
+
+const templates = [
+  { name: "Classic Smile", url: "https://picsum.photos/seed/meme1/800/800" },
+  { name: "City Vibes",    url: "https://picsum.photos/seed/meme2/800/800" },
+  { name: "Retro Poster",  url: "https://picsum.photos/seed/meme3/800/800" },
+  { name: "Laptop Desk",   url: "https://picsum.photos/seed/meme4/800/800" },
+  { name: "Nature Shot",   url: "https://picsum.photos/seed/meme5/800/800" },
+  { name: "Funny Face",    url: "https://picsum.photos/seed/meme6/800/800" },
+  { name: "Minimal",       url: "https://picsum.photos/seed/meme7/800/800" },
+  { name: "Abstract",      url: "https://picsum.photos/seed/meme8/800/800" }
+];
+
+const randomCaptions = [
+  "When the Wi-Fi finally works",
+  "Me: I’ll sleep early tonight\nAlso me at 3am:",
+  "When chai hojaye toh life set",
+  "Boss: 'Deadline tomorrow' Me: 'That's a feature'",
+  "Studying vs Watching memes",
+  "When you press refresh and it loads",
+  "Mood: offline but mentally online",
+  "Expectation vs Reality"
+];
+
+const canvas = document.getElementById('memeCanvas');
+const ctx = canvas.getContext('2d', { willReadFrequently:true });
+const topTextInput = document.getElementById('topText');
+const bottomTextInput = document.getElementById('bottomText');
+const fontSizeSelect = document.getElementById('fontSize');
+const textColorInput = document.getElementById('textColor');
+const templatesContainer = document.getElementById('templatesContainer');
+const uploadInput = document.getElementById('upload');
+
+let selectedTemplateIndex = 0;
+let currentImage = new Image();
+currentImage.crossOrigin = "anonymous"; // to allow dataURL download
+currentImage.src = templates[0].url;
+currentImage.onload = () => drawCanvas();
+
+function createTemplateThumbnails(){
+  templates.forEach((t, i) => {
+    const div = document.createElement('div');
+    div.className = 'template-thumb' + (i===0 ? ' selected' : '');
+    div.title = t.name;
+    div.dataset.index = i;
+    const img = document.createElement('img');
+    img.src = t.url;
+    div.appendChild(img);
+    div.addEventListener('click', () => {
+      document.querySelectorAll('.template-thumb').forEach(n=>n.classList.remove('selected'));
+      div.classList.add('selected');
+      selectedTemplateIndex = i;
+      loadTemplate(i);
+    });
+    templatesContainer.appendChild(div);
+  });
+}
+
+function loadTemplate(i){
+  currentImage = new Image();
+  currentImage.crossOrigin = "anonymous";
+  currentImage.src = templates[i].url + (templates[i].url.includes('?') ? '&' : '?') + 'ts=' + Date.now();
+  currentImage.onload = drawCanvas;
+  currentImage.onerror = () => {
+    // fallback: show blank bg
+    ctx.fillStyle = "#222";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+  };
+}
+
+function drawCanvas(){
+  // clear
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // draw background image scaled to fit center-crop
+  const cw = canvas.width, ch = canvas.height;
+  const iw = currentImage.width, ih = currentImage.height;
+  if(iw && ih){
+    // compute cover scaling
+    const scale = Math.max(cw/iw, ch/ih);
+    const w = iw * scale, h = ih * scale;
+    const x = (cw - w) / 2, y = (ch - h) / 2;
+    ctx.drawImage(currentImage, x, y, w, h);
+  } else {
+    ctx.fillStyle = "#222";
+    ctx.fillRect(0,0,cw,ch);
+  }
+
+  // text settings
+  const textColor = textColorInput.value || '#ffffff';
+  const fontSize = parseInt(fontSizeSelect.value,10) || 48;
+  const lineHeight = Math.floor(fontSize * 1.06);
+  ctx.textAlign = "center";
+  ctx.fillStyle = textColor;
+  ctx.lineWidth = Math.max(6, Math.floor(fontSize * 0.14));
+  ctx.strokeStyle = "#000";
+  ctx.font = `bold ${fontSize}px Impact, Arial Black, sans-serif`;
+  ctx.lineJoin = 'round';
+
+  // draw top text
+  const topText = topTextInput.value.trim();
+  if(topText){
+    wrapText(ctx, topText.toUpperCase(), canvas.width/2, 10 + fontSize/2, canvas.width - 40, lineHeight, true);
+  }
+
+  // draw bottom text
+  const bottomText = bottomTextInput.value.trim();
+  if(bottomText){
+    // draw from bottom up: measure lines then render
+    const lines = getWrappedLines(ctx, bottomText.toUpperCase(), canvas.width - 40);
+    for(let i = 0; i < lines.length; i++){
+      const line = lines[lines.length - 1 - i];
+      const y = canvas.height - 10 - (i * lineHeight);
+      strokeAndFillText(line, canvas.width/2, y);
+    }
+  }
+}
+
+function strokeAndFillText(text, x, y){
+  ctx.strokeText(text, x, y);
+  ctx.fillText(text, x, y);
+}
+
+// helper: wrap text and draw from top
+function wrapText(context, text, x, y, maxWidth, lineHeight, fromTop){
+  const lines = getWrappedLines(context, text, maxWidth);
+  for(let i=0;i<lines.length;i++){
+    const line = lines[i];
+    const yy = y + i*lineHeight;
+    strokeAndFillText(line, x, yy);
+  }
+}
+
+function getWrappedLines(context, text, maxWidth){
+  const words = text.split(' ');
+  const lines = [];
+  let line = '';
+  for(let n = 0; n < words.length; n++){
+    const testLine = line + (line ? ' ' : '') + words[n];
+    const metrics = context.measureText(testLine);
+    if(metrics.width > maxWidth && line){
+      lines.push(line);
+      line = words[n];
+    } else {
+      line = testLine;
+    }
+  }
+  if(line) lines.push(line);
+  return lines;
+}
+
+// events
+document.getElementById('generate').addEventListener('click', () => {
+  // update font and color before drawing
+  ctx.font = `bold ${fontSizeSelect.value}px Impact, Arial Black, sans-serif`;
+  drawCanvas();
+});
+
+document.getElementById('randomCaption').addEventListener('click', () => {
+  const rand = randomCaptions[Math.floor(Math.random()*randomCaptions.length)];
+  // split into top/bottom if it contains newline or " vs "
+  if(rand.includes('\n')){
+    const [t,b] = rand.split('\n');
+    topTextInput.value = t;
+    bottomTextInput.value = b;
+  } else if(rand.includes(' vs ')){
+    const [t,b] = rand.split(' vs ');
+    topTextInput.value = t;
+    bottomTextInput.value = b;
+  } else {
+    // random placement
+    if(Math.random() < 0.5) topTextInput.value = rand; else bottomTextInput.value = rand;
+  }
+  drawCanvas();
+});
+
+document.getElementById('randomTemplate').addEventListener('click', () => {
+  const i = Math.floor(Math.random()*templates.length);
+  document.querySelectorAll('.template-thumb').forEach(n=>n.classList.remove('selected'));
+  const chosen = document.querySelector('.template-thumb[data-index="'+i+'"]');
+  if(chosen) chosen.classList.add('selected');
+  selectedTemplateIndex = i;
+  loadTemplate(i);
+});
+
+document.getElementById('download').addEventListener('click', () => {
+  drawCanvas();
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = 'meme.png';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+
+document.getElementById('copyLink').addEventListener('click', async () => {
+  drawCanvas();
+  try {
+    await navigator.clipboard.writeText(canvas.toDataURL('image/png'));
+    alert('Image data URL copied to clipboard (can be large).');
+  } catch(e){
+    alert('Could not copy: ' + e.message);
+  }
+});
+
+document.getElementById('share').addEventListener('click', async () => {
+  drawCanvas();
+  if(navigator.canShare && navigator.canShare()){
+    try{
+      const blob = await new Promise(res=>canvas.toBlob(res,'image/png'));
+      await navigator.share({ files: [new File([blob], 'meme.png', { type: 'image/png' })], title: 'My Meme' });
+    }catch(e){
+      alert('Share failed: ' + (e.message||e));
+    }
+  } else {
+    alert('Web Share not available in this browser. Try download instead.');
+  }
+});
+
+uploadInput.addEventListener('change', (evt) => {
+  const file = evt.target.files && evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      currentImage = img;
+      drawCanvas();
+      // deselect templates visually
+      document.querySelectorAll('.template-thumb').forEach(n=>n.classList.remove('selected'));
+    };
+    img.crossOrigin = "anonymous";
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+// redraw when font/color/inputs change
+[topTextInput, bottomTextInput, fontSizeSelect, textColorInput].forEach(el=>{
+  el.addEventListener('input', () => {
+    // update font
+    ctx.font = `bold ${fontSizeSelect.value}px Impact, Arial Black, sans-serif`;
+    drawCanvas();
+  });
+});
+
+createTemplateThumbnails();
+drawCanvas();
+
+</script>
+</body>
+</html>
